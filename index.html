@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="do">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LorHels Solicitudes - Modo Oscuro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        .hidden-view { display: none !important; }
+        /* Cambiamos el color del scrollbar para que encaje con el modo oscuro */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #0f172a; } /* slate-900 */
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; } /* slate-700 */
+        ::-webkit-scrollbar-thumb:hover { background: #475569; } /* slate-600 */
+        /* Evita que los input date tengan fondo blanco en el ícono del calendario en algunos navegadores */
+        ::-webkit-calendar-picker-indicator { filter: invert(1); }
+    </style>
+</head>
+<body class="bg-slate-900 font-sans min-h-screen flex flex-col text-slate-200">
+
+    <div id="global-loader" class="flex items-center justify-center h-screen bg-slate-900 z-50 fixed inset-0">
+        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500"></div>
+    </div>
+
+    <div id="auth-screen" class="hidden-view min-h-screen bg-slate-900 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
+        <div class="sm:mx-auto sm:w-full sm:max-w-md text-center">
+            <div class="inline-block bg-blue-600 p-3 rounded-2xl shadow-lg shadow-blue-900/50 mb-4">
+                <i data-lucide="layers" class="text-white w-8 h-8"></i>
+            </div>
+            <h2 id="auth-title" class="text-3xl font-extrabold text-white">Inicia sesión</h2>
+        </div>
+
+        <div class="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
+            <div class="bg-slate-800 py-8 px-4 shadow-xl border border-slate-700 sm:rounded-3xl sm:px-10">
+                <form id="auth-form" class="space-y-6">
+                    <div>
+                        <label class="block text-sm font-bold text-slate-300">Correo corporativo</label>
+                        <input type="email" id="auth-email" required class="mt-1 block w-full px-3 py-3 bg-slate-700 border border-slate-600 text-white placeholder-slate-400 rounded-xl outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-slate-300">Contraseña</label>
+                        <input type="password" id="auth-password" required class="mt-1 block w-full px-3 py-3 bg-slate-700 border border-slate-600 text-white placeholder-slate-400 rounded-xl outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    
+                    <div id="register-fields" class="hidden-view space-y-4 pt-4 border-t border-slate-700">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-400 uppercase">Nombre</label>
+                                <input type="text" id="auth-nombre" class="mt-1 block w-full px-3 py-3 bg-slate-700 border border-slate-600 text-white rounded-xl outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-400 uppercase">Apellido</label>
+                                <input type="text" id="auth-apellido" class="mt-1 block w-full px-3 py-3 bg-slate-700 border border-slate-600 text-white rounded-xl outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-400 uppercase">Departamento</label>
+                                <select id="auth-depto" class="mt-1 block w-full px-3 py-3 bg-slate-700 border border-slate-600 text-white rounded-xl outline-none focus:ring-2 focus:ring-blue-500">
+                                    <option value="Operaciones">Operaciones</option>
+                                    <option value="Ventas">Ventas</option>
+                                    <option value="IT">IT</option>
+                                    <option value="Recursos Humanos">Recursos Humanos</option>
+                                    <option value="Finanzas">Finanzas</option>
+                                    <option value="Administración">Administración</option>
+                                    <option value="Otro">Otro</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-400 uppercase">Fecha de Ingreso</label>
+                                <input type="date" id="auth-ingreso" class="mt-1 block w-full px-3 py-3 bg-slate-700 border border-slate-600 text-white rounded-xl outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" id="auth-submit-btn" class="w-full py-3 px-4 rounded-xl shadow-md shadow-blue-900/50 font-bold text-white bg-blue-600 hover:bg-blue-500 transition-colors">
+                        Entrar
+                    </button>
+                </form>
+                <div class="mt-6 text-center">
+                    <button id="toggle-auth-mode" class="font-bold text-blue-400 hover:text-blue-300 text-sm">¿No tienes cuenta? Regístrate</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="main-app" class="hidden-view flex-1 flex flex-col w-full">
+        <header class="bg-slate-800 shadow-md border-b border-slate-700 sticky top-0 z-40">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
+                <div class="flex items-center space-x-3">
+                    <div class="bg-blue-600 p-2 rounded-lg shadow-sm shadow-blue-900/50"><i data-lucide="shield-check" class="text-white"></i></div>
+                    <h1 class="text-xl font-bold text-white tracking-wide">LorHels</h1>
+                </div>
+                <div class="flex items-center space-x-3">
+                    <div class="hidden md:flex items-center space-x-2 bg-slate-900 border border-slate-700 rounded-full px-4 py-1.5 mr-2">
+                        <span class="text-xs font-bold text-slate-400 uppercase">Rol:</span>
+                        <span id="header-user-role" class="text-sm font-bold text-blue-400">...</span>
+                    </div>
+                    <button onclick="switchView('profile')" class="flex items-center space-x-2 px-3 py-1.5 rounded-full hover:bg-slate-700 transition-colors border border-transparent hover:border-slate-600">
+                        <i data-lucide="user-circle" class="text-slate-400 w-6 h-6"></i>
+                        <span id="header-user-name" class="text-sm font-bold text-slate-200 hidden sm:block">Usuario</span>
+                    </button>
+                    <div class="border-l border-slate-700 pl-3 ml-2">
+                        <button id="btn-logout" class="p-2 text-slate-400 hover:text-red-400 rounded-full transition-colors" title="Cerrar Sesión">
+                            <i data-lucide="log-out"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main class="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8">
+            
+            <div id="notification-box" class="hidden-view mb-6 p-4 rounded-xl flex items-center space-x-3 shadow-sm border">
+                <span id="notification-text" class="text-sm font-bold"></span>
+            </div>
+
+            <div class="flex flex-wrap gap-2 mb-8 border-b border-slate-700 pb-4">
+                <button onclick="switchView('dashboard')" id="nav-dashboard" class="nav-btn flex items-center space-x-2 px-6 py-2.5 text-sm font-bold rounded-xl transition-all bg-blue-600 text-white shadow-lg shadow-blue-900/20">
+                    <i data-lucide="layout-grid" class="w-4 h-4"></i><span>Mis Solicitudes</span>
+                </button>
+                <button onclick="switchView('module-selector')" id="nav-new-request" class="nav-btn flex items-center space-x-2 px-6 py-2.5 text-sm font-bold rounded-xl transition-all bg-slate-800 text-slate-400 border border-slate-700 hover:bg-slate-700">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i><span>Crear Solicitud</span>
+                </button>
+                
+                <button onclick="switchView('approvals')" id="nav-approvals" class="nav-btn hidden-view flex items-center space-x-2 px-6 py-2.5 text-sm font-bold rounded-xl transition-all bg-slate-800 text-amber-500 border border-slate-700 hover:bg-slate-700">
+                    <i data-lucide="check-square" class="w-4 h-4"></i><span>Pendientes de Aprobación</span>
+                    <span id="badge-pendientes" class="bg-amber-600 text-white text-xs px-2 py-0.5 rounded-full ml-2 hidden-view">0</span>
+                </button>
+
+                <button onclick="switchView('users')" id="nav-users" class="nav-btn hidden-view flex items-center space-x-2 px-6 py-2.5 text-sm font-bold rounded-xl transition-all bg-slate-800 text-blue-400 border border-slate-700 hover:bg-slate-700">
+                    <i data-lucide="users-cog" class="w-4 h-4"></i><span>Gestión de Usuarios</span>
+                </button>
+
+                <button onclick="switchView('reports')" id="nav-reports" class="nav-btn hidden-view flex items-center space-x-2 px-6 py-2.5 text-sm font-bold rounded-xl transition-all bg-slate-800 text-purple-400 border border-slate-700 hover:bg-slate-700">
+                    <i data-lucide="database" class="w-4 h-4"></i><span>Toda la Data</span>
+                </button>
+            </div>
+
+            <div id="view-profile" class="hidden-view view-section max-w-2xl mx-auto bg-slate-800 rounded-3xl shadow-lg border border-slate-700 p-8">
+                <div class="flex items-center space-x-4 mb-8 border-b border-slate-700 pb-6">
+                    <div class="bg-slate-900 border border-slate-700 p-4 rounded-full text-blue-500">
+                        <i data-lucide="user" class="w-8 h-8"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-2xl font-black text-white">Configuración de Perfil</h2>
+                        <p class="text-sm text-slate-400">Mantén tus datos actualizados para las solicitudes.</p>
+                    </div>
+                </div>
+
+                <form id="profile-form" class="space-y-6">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wide">Nombre</label>
+                            <input type="text" id="prof-nombre" required class="mt-1 block w-full p-4 bg-slate-700 border border-slate-600 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 font-medium text-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wide">Apellido</label>
+                            <input type="text" id="prof-apellido" required class="mt-1 block w-full p-4 bg-slate-700 border border-slate-600 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 font-medium text-white">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wide">Departamento</label>
+                            <select id="prof-depto" class="mt-1 block w-full p-4 bg-slate-700 border border-slate-600 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 font-medium text-white">
+                                <option value="Operaciones">Operaciones</option>
+                                <option value="Ventas">Ventas</option>
+                                <option value="IT">IT</option>
+                                <option value="Recursos Humanos">Recursos Humanos</option>
+                                <option value="Finanzas">Finanzas</option>
+                                <option value="Administración">Administración</option>
+                                <option value="Otro">Otro</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wide">Fecha de Ingreso</label>
+                            <input type="date" id="prof-ingreso" required class="mt-1 block w-full p-4 bg-slate-700 border border-slate-600 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 font-medium text-white">
+                        </div>
+                    </div>
+                    <div class="pt-4 border-t border-slate-700">
+                        <button type="submit" id="btn-save-profile" class="w-full bg-blue-600 text-white py-4 rounded-xl font-black text-lg hover:bg-blue-500 transition-colors shadow-lg shadow-blue-900/50 flex justify-center items-center">
+                            <i data-lucide="save" class="w-5 h-5 mr-2"></i> GUARDAR CAMBIOS
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <div id="view-dashboard" class="space-y-8 view-section">
+                <div class="bg-slate-800 rounded-3xl shadow-sm border border-slate-700 overflow-hidden p-6">
+                    <h2 class="text-lg font-black text-white mb-4">Historial Personal</h2>
+                    <table class="min-w-full divide-y divide-slate-700 text-left">
+                        <thead class="bg-slate-900/50">
+                            <tr>
+                                <th class="px-6 py-4 text-xs font-bold text-slate-400 uppercase">Módulo</th>
+                                <th class="px-6 py-4 text-xs font-bold text-slate-400 uppercase">Firmas (RRHH/FIN/ADM)</th>
+                                <th class="px-6 py-4 text-xs font-bold text-slate-400 uppercase">Estado Global</th>
+                                <th class="px-6 py-4 text-xs font-bold text-slate-400 uppercase text-center">Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody id="my-requests-table" class="divide-y divide-slate-700"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="view-module-selector" class="hidden-view view-section">
+                <h2 class="text-2xl font-black text-white mb-6">¿Qué deseas solicitar?</h2>
+                <div id="module-cards-container" class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6"></div>
+            </div>
+
+            <div id="view-dynamic-form" class="hidden-view view-section max-w-2xl mx-auto bg-slate-800 rounded-3xl shadow-xl border border-slate-700 p-8 relative">
+                <button onclick="switchView('module-selector')" class="absolute top-8 right-8 text-slate-500 hover:text-white transition-colors">
+                    <i data-lucide="arrow-left" class="w-6 h-6"></i>
+                </button>
+                <div class="flex items-center space-x-3 mb-8 border-l-4 border-blue-500 pl-4">
+                    <i id="form-module-icon" data-lucide="file-text" class="text-blue-500 w-6 h-6"></i>
+                    <h2 id="form-module-title" class="text-2xl font-black text-white">Título</h2>
+                </div>
+                <form id="dynamic-form" class="space-y-6">
+                    <div id="dynamic-fields-container" class="space-y-4"></div>
+                    <button type="submit" id="btn-submit-req" class="w-full bg-blue-600 text-white py-5 rounded-2xl font-black text-lg hover:bg-blue-500 transition-colors shadow-lg shadow-blue-900/50">
+                        ENVIAR SOLICITUD
+                    </button>
+                </form>
+            </div>
+
+            <div id="view-approvals" class="hidden-view view-section space-y-6">
+                <div class="bg-slate-800 rounded-3xl shadow-sm border border-slate-700 p-6">
+                    <h2 class="text-xl font-black text-amber-500 flex items-center mb-6">
+                        <i data-lucide="clock" class="mr-2"></i> Solicitudes pendientes de tu revisión
+                    </h2>
+                    <div id="approvals-container" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+                </div>
+            </div>
+
+            <div id="view-users" class="hidden-view view-section space-y-6">
+                <div class="bg-slate-800 rounded-3xl shadow-sm border border-slate-700 overflow-hidden p-6">
+                    <h2 class="text-xl font-black text-blue-500 flex items-center mb-6">
+                        <i data-lucide="users-cog" class="mr-2"></i> Control de Accesos y Roles
+                    </h2>
+                    <table class="min-w-full divide-y divide-slate-700 text-left text-sm">
+                        <thead class="bg-slate-900/50">
+                            <tr>
+                                <th class="px-4 py-3 font-bold text-slate-400 uppercase">Colaborador</th>
+                                <th class="px-4 py-3 font-bold text-slate-400 uppercase">Departamento</th>
+                                <th class="px-4 py-3 font-bold text-slate-400 uppercase">Rol Asignado</th>
+                            </tr>
+                        </thead>
+                        <tbody id="users-management-table" class="divide-y divide-slate-700"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="view-reports" class="hidden-view view-section space-y-6">
+                <div class="bg-slate-800 rounded-3xl shadow-sm border border-slate-700 p-6">
+                    <h2 class="text-xl font-black text-purple-500 flex items-center mb-6">
+                        <i data-lucide="database" class="mr-2"></i> Base de Datos (Todas las solicitudes)
+                    </h2>
+                    <table class="min-w-full divide-y divide-slate-700 text-left text-sm">
+                        <thead class="bg-slate-900/50">
+                            <tr><th class="px-4 py-3 font-bold text-slate-400 uppercase">Solicitante</th><th class="px-4 py-3 font-bold text-slate-400 uppercase">Módulo</th><th class="px-4 py-3 font-bold text-slate-400 uppercase">Estado</th></tr>
+                        </thead>
+                        <tbody id="all-requests-table" class="divide-y divide-slate-700"></tbody>
+                    </table>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-app.js";
+        import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, doc, updateDoc, serverTimestamp, query, where } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore.js";
+
+        // ==========================================
+        // ☁️ CONFIGURACIÓN DE CLOUDINARY
+        // ==========================================
+        const CLOUD_NAME = "programmer-app-web"; 
+        const UPLOAD_PRESET = "LorHels-Solicitudes"; 
+        const CLOUDINARY_URL = `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/auto/upload`;
+
+        // ==========================================
+        // 📦 DICCIONARIO DE MÓDULOS 
+        // ==========================================
+        const APP_MODULES = {
+            vacaciones: { 
+                id: 'vacaciones', name: 'Vacaciones Anuales', active: true, icon: 'palmtree', 
+                description: 'Solicitud de vacaciones (Libres o Pagadas).', 
+                fields: [
+                    { id: 'modalidad', label: 'Modalidad de Vacaciones', type: 'select', required: true, options: ['Disfrute (Días Libres)', 'Pago (Remuneradas sin descanso)'] },
+                    { id: 'fechaInicio', label: 'Fecha Inicio', type: 'date', required: false }, 
+                    { id: 'fechaFin', label: 'Fecha Fin', type: 'date', required: false },
+                    { id: 'diasSolicitados', label: 'Días a Solicitar / Pagar', type: 'number', required: true, readonly: true, placeholder: 'Se calculará al elegir fechas' },
+                    { id: 'comentarios', label: 'Comentarios Adicionales', type: 'textarea', required: false }
+                ] 
+            },
+            prestamos: { 
+                id: 'prestamos', name: 'Préstamos Internos', active: true, icon: 'coins', 
+                description: 'Solicitud de adelantos o préstamos.', 
+                fields: [
+                    { id: 'monto', label: 'Monto Solicitado (USD)', type: 'number', required: true }, 
+                    { id: 'plazos', label: 'Plazos de Pago', type: 'select', required: true, options: ['1 Quincena', '1 Mes', '3 Meses', '6 Meses', '12 Meses'] },
+                    { id: 'motivo', label: 'Motivo del Préstamo', type: 'textarea', required: true }
+                ] 
+            },
+            permisos: { 
+                id: 'permisos', name: 'Permisos Laborales', active: true, icon: 'user-check', 
+                description: 'Permisos por horas o días (Personal, médico, etc).', 
+                fields: [
+                    { id: 'tipoPermiso', label: 'Tipo de Permiso', type: 'select', required: true, options: ['Personal', 'Médico', 'Estudios', 'Luto', 'Otro'] }, 
+                    { id: 'duracion', label: 'Duración (Ej: 4 horas, 2 días)', type: 'text', required: true },
+                    { id: 'evidencia', label: 'Adjuntar Evidencia (Opcional)', type: 'file', required: false },
+                    { id: 'justificacion', label: 'Justificación', type: 'textarea', required: true }
+                ] 
+            },
+            reembolsos: {
+                id: 'reembolsos', name: 'Reembolso de Gastos', active: true, icon: 'receipt',
+                description: 'Reporta gastos de viaje o compras menores.',
+                fields: [
+                    { id: 'concepto', label: 'Concepto del Gasto', type: 'text', required: true },
+                    { id: 'montoTotal', label: 'Monto Total', type: 'number', required: true },
+                    { id: 'facturaAdjunta', label: 'Adjuntar Factura (PDF/Imagen)', type: 'file', required: true },
+                ]
+            }
+        };
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyB32C3D5k-ushaHOWpXHSo6umUl8zNWlho",
+            authDomain: "lorhels-solicitudes.firebaseapp.com",
+            projectId: "lorhels-solicitudes",
+            storageBucket: "lorhels-solicitudes.firebasestorage.app",
+            messagingSenderId: "30240046160",
+            appId: "1:30240046160:web:4730f1c6a15bf3458ea555"
+        };
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // ESTADOS GLOBALES
+        let currentUser = null;
+        let myProfileId = null; 
+        let myProfileData = {}; 
+        let currentUserRole = 'Empleado'; 
+        let globalRequests = [];
+        let globalUsers = []; 
+        let currentActiveModuleId = null;
+
+        lucide.createIcons();
+
+        // --- NAVEGACIÓN Y UI ---
+        function showNotif(msg, type = "success") {
+            const el = document.getElementById('notification-box');
+            document.getElementById('notification-text').innerText = msg;
+            // Tonos oscuros para notificaciones
+            el.className = `mb-6 p-4 rounded-xl flex items-center space-x-3 shadow-lg border z-50 fixed top-4 right-4 ${type === 'error' ? 'bg-red-900/50 text-red-200 border-red-800' : 'bg-green-900/50 text-green-200 border-green-800'}`;
+            el.classList.remove('hidden-view');
+            setTimeout(() => el.classList.add('hidden-view'), 3000);
+        }
+
+        window.switchView = function(viewName) {
+            document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden-view'));
+            // Reset botones (Colores oscuros inactivos)
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('bg-blue-600', 'text-white', 'shadow-lg');
+                btn.classList.add('bg-slate-800', 'text-slate-400');
+            });
+
+            document.getElementById(`view-${viewName}`).classList.remove('hidden-view');
+            
+            const activeBtn = document.getElementById(`nav-${viewName === 'dynamic-form' ? 'new-request' : viewName}`);
+            if(activeBtn) {
+                // Activar botón con azul
+                activeBtn.classList.add('bg-blue-600', 'text-white', 'shadow-lg');
+                activeBtn.classList.remove('bg-slate-800', 'text-slate-400', 'text-amber-500', 'text-purple-400', 'text-blue-400');
+            }
+
+            if(viewName === 'module-selector') renderModuleCards();
+        }
+
+        function applyRoleUI() {
+            document.getElementById('header-user-role').innerText = currentUserRole;
+            const role = currentUserRole.toLowerCase();
+            
+            document.getElementById('nav-approvals').classList.add('hidden-view');
+            document.getElementById('nav-reports').classList.add('hidden-view');
+            document.getElementById('nav-users').classList.add('hidden-view');
+            
+            if (['rrhh', 'finanzas', 'administracion'].includes(role)) {
+                document.getElementById('nav-approvals').classList.remove('hidden-view');
+            }
+            if (role === 'programador') {
+                document.getElementById('nav-reports').classList.remove('hidden-view');
+                document.getElementById('nav-users').classList.remove('hidden-view');
+            }
+        }
+
+        function formatDataForDisplay(dataObject) {
+            return Object.entries(dataObject).map(([k, v]) => {
+                if (typeof v === 'string' && v.startsWith('http')) {
+                    return `<b>${k}:</b> <a href="${v}" target="_blank" class="text-blue-400 underline font-bold">📄 Ver Archivo</a>`;
+                }
+                return `<b>${k}:</b> <span class="text-slate-300">${v}</span>`;
+            }).join(' <br> ');
+        }
+
+        // --- GESTIÓN DE MI PERFIL ---
+        document.getElementById('profile-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btn-save-profile');
+            btn.innerHTML = '<i data-lucide="loader-2" class="animate-spin w-5 h-5 mr-2"></i> GUARDANDO...';
+            lucide.createIcons();
+            
+            try {
+                const userRef = doc(db, 'userProfiles', myProfileId);
+                await updateDoc(userRef, {
+                    nombre: document.getElementById('prof-nombre').value,
+                    apellido: document.getElementById('prof-apellido').value,
+                    departamento: document.getElementById('prof-depto').value,
+                    fechaIngreso: document.getElementById('prof-ingreso').value
+                });
+                showNotif("Perfil actualizado con éxito");
+            } catch (error) {
+                showNotif("Error al guardar perfil", "error");
+            } finally {
+                btn.innerHTML = '<i data-lucide="save" class="w-5 h-5 mr-2"></i> GUARDAR CAMBIOS';
+                lucide.createIcons();
+            }
+        });
+
+        // --- 🖨️ GENERADOR DE PDF (Se mantiene con diseño CLARO para impresión correcta) ---
+        window.generatePDF = function(requestId) {
+            const req = globalRequests.find(r => r.id === requestId);
+            if (!req) return;
+            showNotif("Generando documento PDF...", "success");
+
+            const pdfContainer = document.createElement('div');
+            const dateStr = req.createdAt && req.createdAt.toDate ? req.createdAt.toDate().toLocaleDateString('es-ES', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Fecha no disponible';
+            const dataDetailsList = Object.entries(req.data).map(([key, value]) => {
+                const cleanValue = (typeof value === 'string' && value.startsWith('http')) ? '(Archivo Adjunto en Plataforma)' : value;
+                return `<p style="margin: 8px 0; font-size: 14px;"><strong>${key.toUpperCase()}:</strong> ${cleanValue}</p>`;
+            }).join('');
+            const statusMap = { 'approved': 'APROBADO', 'rejected': 'RECHAZADO', 'pending': 'PENDIENTE' };
+            const globalStatus = statusMap[req.status] || req.status;
+
+            // HTML con diseño blanco para imprimir bien
+            pdfContainer.innerHTML = `
+                <div style="padding: 40px; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #333; max-width: 800px; margin: 0 auto; background: white;">
+                    <div style="border-bottom: 3px solid #2563eb; padding-bottom: 20px; margin-bottom: 30px;">
+                        <h1 style="color: #2563eb; margin: 0; font-size: 28px; font-weight: bold;">LorHels</h1>
+                        <p style="margin: 5px 0 0 0; color: #666; font-size: 14px;">Documento Oficial de Solicitud Interna</p>
+                    </div>
+                    <h2 style="text-transform: uppercase; margin-top: 0; font-size: 20px;">Solicitud de: ${req.type}</h2>
+                    <div style="background-color: #f8fafc; padding: 15px; border-radius: 8px; margin-bottom: 30px; border: 1px solid #e2e8f0;">
+                        <p style="margin: 5px 0;"><strong>ID de Registro:</strong> ${req.id}</p>
+                        <p style="margin: 5px 0;"><strong>Fecha de Envío:</strong> ${dateStr}</p>
+                        <p style="margin: 5px 0;"><strong>Solicitante:</strong> ${req.solicitanteNombre} (${req.solicitanteDepto})</p>
+                    </div>
+                    <h3 style="border-bottom: 1px solid #cbd5e1; padding-bottom: 10px; font-size: 16px;">Detalles Proporcionados:</h3>
+                    <div style="margin-bottom: 40px;">${dataDetailsList}</div>
+                    <h3 style="border-bottom: 1px solid #cbd5e1; padding-bottom: 10px; font-size: 16px;">Estado de Revisiones (Firmas):</h3>
+                    <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 14px;">
+                        <tr style="background-color: #f1f5f9;">
+                            <th style="padding: 10px; text-align: left; border: 1px solid #cbd5e1;">Recursos Humanos</th>
+                            <th style="padding: 10px; text-align: left; border: 1px solid #cbd5e1;">Finanzas</th>
+                            <th style="padding: 10px; text-align: left; border: 1px solid #cbd5e1;">Administración</th>
+                        </tr>
+                        <tr>
+                            <td style="padding: 10px; border: 1px solid #cbd5e1;">${statusMap[req.approvals.rrhh] || 'Pendiente'}</td>
+                            <td style="padding: 10px; border: 1px solid #cbd5e1;">${statusMap[req.approvals.finanzas] || 'Pendiente'}</td>
+                            <td style="padding: 10px; border: 1px solid #cbd5e1;">${statusMap[req.approvals.administracion] || 'Pendiente'}</td>
+                        </tr>
+                    </table>
+                    <div style="text-align: right; margin-top: 30px;">
+                        <span style="font-weight: bold; font-size: 16px;">ESTADO GLOBAL: </span>
+                        <span style="font-weight: bold; padding: 5px 10px; background-color: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 4px;">${globalStatus}</span>
+                    </div>
+                </div>
+            `;
+
+            const options = { margin: [0.5, 0.5], filename: `LorHels_${req.type.replace(/\s+/g, '_')}_${req.id.substring(0,6)}.pdf`, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, useCORS: true }, jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' } };
+            html2pdf().set(options).from(pdfContainer).save().then(() => showNotif("PDF descargado.", "success")).catch(err => { console.error(err); showNotif("Error al generar PDF", "error"); });
+        };
+
+        // --- RENDERIZADOS Y VISTAS ---
+        function renderAll() { renderMyDashboard(); renderApprovals(); renderGlobalReports(); }
+
+        function renderMyDashboard() {
+            const tbody = document.getElementById('my-requests-table'); tbody.innerHTML = '';
+            globalRequests.filter(r => r.userId === currentUser.uid).forEach(req => {
+                const badgesHTML = `<div class="flex space-x-1"><span class="w-6 h-6 flex items-center justify-center rounded text-[10px] font-bold ${getApprStyle(req.approvals.rrhh)}" title="RRHH">R</span><span class="w-6 h-6 flex items-center justify-center rounded text-[10px] font-bold ${getApprStyle(req.approvals.finanzas)}" title="Finanzas">F</span><span class="w-6 h-6 flex items-center justify-center rounded text-[10px] font-bold ${getApprStyle(req.approvals.administracion)}" title="Administración">A</span></div>`;
+                const btnPDF = `<button onclick="window.generatePDF('${req.id}')" title="Descargar PDF" class="p-2 text-slate-400 hover:text-blue-400 hover:bg-slate-700 rounded-lg transition-colors"><i data-lucide="file-down" class="w-5 h-5"></i></button>`;
+                tbody.innerHTML += `<tr class="hover:bg-slate-700/50 transition-colors"><td class="px-6 py-4 font-black text-white">${req.type}</td><td class="px-6 py-4">${badgesHTML}</td><td class="px-6 py-4"><span class="px-3 py-1 rounded-full text-[10px] font-black border ${getStatusStyle(req.status)}">${req.status.toUpperCase()}</span></td><td class="px-6 py-4 text-center">${btnPDF}</td></tr>`;
+            });
+            lucide.createIcons();
+        }
+
+        function renderApprovals() {
+            const roleKey = currentUserRole.toLowerCase();
+            if (!['rrhh', 'finanzas', 'administracion'].includes(roleKey)) return;
+
+            const container = document.getElementById('approvals-container'); container.innerHTML = '';
+            const pendingReqs = globalRequests.filter(r => r.status === 'pending' && r.approvals[roleKey] === 'pending');
+            
+            const badge = document.getElementById('badge-pendientes');
+            if(pendingReqs.length > 0) { badge.innerText = pendingReqs.length; badge.classList.remove('hidden-view'); } else { badge.classList.add('hidden-view'); }
+            if(pendingReqs.length === 0) { container.innerHTML = `<p class="text-slate-500 italic col-span-2">No hay solicitudes pendientes.</p>`; return; }
+
+            pendingReqs.forEach(req => {
+                const dataSummary = formatDataForDisplay(req.data);
+                container.innerHTML += `
+                    <div class="border border-slate-700 p-5 rounded-2xl bg-slate-900 flex flex-col justify-between relative shadow-inner">
+                        <button onclick="window.generatePDF('${req.id}')" title="Ver PDF" class="absolute top-4 right-4 p-2 text-slate-400 hover:text-blue-400 bg-slate-800 rounded-lg shadow-sm border border-slate-600 transition-colors"><i data-lucide="printer" class="w-4 h-4"></i></button>
+                        <div class="pr-10">
+                            <h3 class="font-black text-white">${req.type}</h3>
+                            <p class="text-xs text-blue-400 font-bold mb-1">${req.solicitanteNombre} <span class="text-slate-500">(${req.solicitanteDepto})</span></p>
+                            <p class="text-xs bg-slate-800 p-3 rounded-xl border border-slate-700 mb-4 break-words leading-relaxed text-slate-300">${dataSummary}</p>
+                        </div>
+                        <div class="flex space-x-2 mt-auto">
+                            <button onclick="window.processApproval('${req.id}', true)" class="flex-1 bg-green-600/90 text-white py-2 rounded-xl text-xs font-bold hover:bg-green-500 shadow-sm transition-colors border border-green-500">APROBAR</button>
+                            <button onclick="window.processApproval('${req.id}', false)" class="flex-1 bg-slate-800 border border-red-900/50 text-red-400 py-2 rounded-xl text-xs font-bold hover:bg-red-900/30 transition-colors">RECHAZAR</button>
+                        </div>
+                    </div>
+                `;
+            });
+            lucide.createIcons();
+        }
+
+        function renderGlobalReports() {
+            if(currentUserRole.toLowerCase() !== 'programador') return;
+            const tbody = document.getElementById('all-requests-table'); tbody.innerHTML = '';
+            globalRequests.forEach(req => {
+                tbody.innerHTML += `<tr class="hover:bg-slate-700/50"><td class="px-4 py-2 font-bold text-sm text-slate-200">${req.solicitanteNombre}</td><td class="px-4 py-2 font-bold text-sm text-slate-400">${req.type}</td><td class="px-4 py-2"><span class="px-2 py-1 rounded text-[10px] font-bold ${getStatusStyle(req.status)}">${req.status.toUpperCase()}</span></td></tr>`;
+            });
+        }
+
+        function renderUserManagement() {
+            if(currentUserRole.toLowerCase() !== 'programador') return;
+            const tbody = document.getElementById('users-management-table'); tbody.innerHTML = '';
+            const rolesDisponibles = ['Empleado', 'RRHH', 'Finanzas', 'Administracion', 'Programador'];
+
+            globalUsers.forEach(u => {
+                const opcionesSelect = rolesDisponibles.map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${r}</option>`).join('');
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-700/50 transition-colors border-t border-slate-700/50">
+                        <td class="px-4 py-3"><p class="font-bold text-white">${u.nombre || ''} ${u.apellido || ''}</p><p class="text-[10px] text-slate-400 font-mono mt-1">${u.email}</p></td>
+                        <td class="px-4 py-3 text-sm text-slate-400 font-bold">${u.departamento || 'N/A'}</td>
+                        <td class="px-4 py-3">
+                            <select onchange="window.updateUserRole('${u.id}', this.value)" class="bg-slate-800 border border-slate-600 text-white text-sm rounded-xl block w-full p-2 outline-none font-bold hover:border-blue-500 transition-colors">
+                                ${opcionesSelect}
+                            </select>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        window.updateUserRole = async function(docId, nuevoRol) {
+            try { await updateDoc(doc(db, 'userProfiles', docId), { role: nuevoRol }); showNotif(`Rol actualizado a ${nuevoRol}`); } catch (error) { showNotif("Error al actualizar", "error"); }
+        };
+
+        window.processApproval = async function(requestId, isApproved) {
+            const reqRef = doc(db, 'requests', requestId);
+            const reqData = globalRequests.find(r => r.id === requestId);
+            const roleKey = currentUserRole.toLowerCase();
+
+            try {
+                let newApprovals = { ...reqData.approvals };
+                newApprovals[roleKey] = isApproved ? 'approved' : 'rejected';
+                let newStatus = 'pending';
+
+                if (!isApproved) { newStatus = 'rejected'; } 
+                else if (newApprovals.rrhh === 'approved' && newApprovals.finanzas === 'approved' && newApprovals.administracion === 'approved') { newStatus = 'approved'; }
+
+                await updateDoc(reqRef, { approvals: newApprovals, status: newStatus });
+                showNotif(`Solicitud ${isApproved ? 'Aprobada' : 'Rechazada'} correctamente.`);
+            } catch (error) { showNotif("Error al procesar", "error"); }
+        };
+
+        // Colores oscuros para los estados
+        function getApprStyle(status) { return status === 'approved' ? 'bg-green-900/40 text-green-400 border border-green-800' : (status === 'rejected' ? 'bg-red-900/40 text-red-400 border border-red-800' : 'bg-slate-700 text-slate-400 border border-slate-600'); }
+        function getStatusStyle(status) { return status === 'approved' ? 'bg-green-900/40 text-green-400 border-green-800' : (status === 'rejected' ? 'bg-red-900/40 text-red-400 border-red-800' : 'bg-amber-900/40 text-amber-400 border-amber-800'); }
+
+        // ==========================================
+        // ⚙️ MOTOR GENERADOR DE FORMULARIOS 
+        // ==========================================
+        function renderModuleCards() {
+            const container = document.getElementById('module-cards-container');
+            container.innerHTML = '';
+            Object.values(APP_MODULES).filter(m => m.active).forEach(mod => {
+                const card = document.createElement('div');
+                card.className = "bg-slate-800 p-6 rounded-3xl border border-slate-700 shadow-sm hover:border-blue-500 cursor-pointer group flex flex-col h-full transition-all";
+                card.onclick = () => openModuleForm(mod.id);
+                card.innerHTML = `<div class="bg-slate-900 border border-slate-700 w-12 h-12 rounded-2xl flex items-center justify-center mb-4 group-hover:bg-blue-600 group-hover:border-blue-500 transition-colors"><i data-lucide="${mod.icon}" class="text-blue-500 group-hover:text-white"></i></div><h3 class="text-lg font-black text-white mb-2">${mod.name}</h3><p class="text-sm text-slate-400 flex-grow">${mod.description}</p>`;
+                container.appendChild(card);
+            });
+            lucide.createIcons();
+        }
+
+        window.openModuleForm = function(moduleId) {
+            currentActiveModuleId = moduleId;
+            const mod = APP_MODULES[moduleId];
+            document.getElementById('form-module-title').innerText = mod.name;
+            document.getElementById('form-module-icon').setAttribute('data-lucide', mod.icon);
+            
+            const container = document.getElementById('dynamic-fields-container');
+            container.innerHTML = '';
+
+            if (moduleId === 'vacaciones') {
+                let diasAcumulados = 0;
+                if (myProfileData.fechaIngreso) {
+                    const ingresoDate = new Date(myProfileData.fechaIngreso);
+                    const hoy = new Date();
+                    const diffAños = Math.abs(hoy - ingresoDate) / (1000 * 60 * 60 * 24 * 365.25);
+                    diasAcumulados = Math.floor(diffAños * 15);
+                }
+                const infoBanner = document.createElement('div');
+                infoBanner.className = "bg-blue-900/30 border border-blue-800/50 p-4 rounded-xl mb-4 text-sm font-bold text-blue-300 flex items-center";
+                infoBanner.innerHTML = `<i data-lucide="info" class="w-5 h-5 mr-2"></i> ${myProfileData.fechaIngreso ? `Según tu fecha de ingreso, tienes acumulados aprox. <b class="text-white ml-1">${diasAcumulados} días</b> de vacaciones.` : `No tienes Fecha de Ingreso registrada en tu perfil.`}`;
+                container.appendChild(infoBanner);
+            }
+            
+            mod.fields.forEach(field => {
+                let inputHTML = '';
+                const readonlyAttr = field.readonly ? 'readonly tabindex="-1"' : '';
+                // Estilos para los inputs en modo oscuro
+                const baseClasses = `w-full p-4 border rounded-xl outline-none mt-1 transition-all ${field.readonly ? 'bg-slate-800 text-slate-500 font-bold border-slate-700' : 'bg-slate-700 focus:ring-2 focus:ring-blue-500 border-slate-600 text-white placeholder-slate-400'}`;
+                
+                if (field.type === 'textarea') inputHTML = `<textarea id="field_${field.id}" rows="3" class="${baseClasses}" ${field.required ? 'required' : ''} ${readonlyAttr} placeholder="${field.placeholder || ''}"></textarea>`;
+                else if (field.type === 'select') inputHTML = `<select id="field_${field.id}" class="${baseClasses}" ${readonlyAttr}>${field.options.map(opt => `<option value="${opt}">${opt}</option>`).join('')}</select>`;
+                else if (field.type === 'file') inputHTML = `<input type="file" id="field_${field.id}" class="w-full p-3 bg-slate-700 border border-slate-600 text-white rounded-xl outline-none mt-1 text-sm file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-bold file:bg-blue-600 file:text-white hover:file:bg-blue-500 cursor-pointer" ${field.required ? 'required' : ''}>`;
+                else inputHTML = `<input type="${field.type}" id="field_${field.id}" class="${baseClasses}" ${field.required ? 'required' : ''} ${readonlyAttr} placeholder="${field.placeholder || ''}">`;
+                
+                container.innerHTML += `<div id="wrap_${field.id}"><label class="text-xs font-bold text-slate-400 uppercase">${field.label}</label>${inputHTML}</div>`;
+            });
+
+            if (moduleId === 'vacaciones') {
+                const selectModalidad = document.getElementById('field_modalidad');
+                const wrapFi = document.getElementById('wrap_fechaInicio'), wrapFf = document.getElementById('wrap_fechaFin');
+                const inputFi = document.getElementById('field_fechaInicio'), inputFf = document.getElementById('field_fechaFin');
+                const inputDias = document.getElementById('field_diasSolicitados');
+
+                const calcularDiasFechas = () => {
+                    if (selectModalidad.value.includes('Disfrute') && inputFi.value && inputFf.value) {
+                        const d1 = new Date(inputFi.value), d2 = new Date(inputFf.value);
+                        let diffDays = Math.ceil((d2.getTime() - d1.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+                        if (diffDays > 0) inputDias.value = diffDays; 
+                        else { inputDias.value = 0; showNotif("Fecha de fin inválida", "error"); }
+                    }
+                };
+
+                const evaluarModalidad = () => {
+                    if (selectModalidad.value.includes('Pago')) {
+                        wrapFi.style.display = 'none'; wrapFf.style.display = 'none';
+                        inputFi.required = false; inputFf.required = false;
+                        inputDias.readOnly = false;
+                        inputDias.classList.remove('bg-slate-800', 'text-slate-500');
+                        inputDias.classList.add('bg-slate-700', 'text-white');
+                        inputDias.value = '';
+                        inputDias.placeholder = "Ingresa cantidad de días a cobrar";
+                    } else {
+                        wrapFi.style.display = 'block'; wrapFf.style.display = 'block';
+                        inputFi.required = true; inputFf.required = true;
+                        inputDias.readOnly = true;
+                        inputDias.classList.add('bg-slate-800', 'text-slate-500');
+                        inputDias.classList.remove('bg-slate-700', 'text-white');
+                        inputDias.placeholder = "Se calculará al elegir fechas";
+                        calcularDiasFechas();
+                    }
+                };
+                selectModalidad.addEventListener('change', evaluarModalidad);
+                inputFi.addEventListener('change', calcularDiasFechas); inputFf.addEventListener('change', calcularDiasFechas);
+                evaluarModalidad();
+            }
+
+            lucide.createIcons(); switchView('dynamic-form');
+        }
+
+        document.getElementById('dynamic-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btn-submit-req'); 
+            btn.innerHTML = '<i data-lucide="loader-2" class="animate-spin mr-2"></i> Procesando...'; btn.disabled = true; lucide.createIcons();
+
+            const mod = APP_MODULES[currentActiveModuleId];
+            let payloadData = {};
+            
+            try {
+                for (const f of mod.fields) {
+                    const el = document.getElementById(`field_${f.id}`); 
+                    if(el && document.getElementById(`wrap_${f.id}`).style.display !== 'none') {
+                        if (f.type === 'file' && el.files.length > 0) {
+                            const formData = new FormData(); formData.append("file", el.files[0]); formData.append("upload_preset", UPLOAD_PRESET);
+                            const res = await fetch(CLOUDINARY_URL, { method: "POST", body: formData });
+                            if (!res.ok) throw new Error("Fallo al subir archivo");
+                            const uploadData = await res.json(); payloadData[f.id] = uploadData.secure_url; 
+                        } else { payloadData[f.id] = el.value; }
+                    }
+                }
+
+                await addDoc(collection(db, 'requests'), {
+                    userId: currentUser.uid, 
+                    solicitanteNombre: `${myProfileData.nombre || ''} ${myProfileData.apellido || ''}`.trim() || currentUser.email,
+                    solicitanteDepto: myProfileData.departamento || 'Sin Depto',
+                    type: mod.name, moduleId: mod.id, status: 'pending',
+                    approvals: { rrhh: 'pending', finanzas: 'pending', administracion: 'pending' },
+                    data: payloadData, createdAt: serverTimestamp()
+                });
+
+                showNotif("¡Solicitud enviada con éxito!"); switchView('dashboard');
+            } catch (error) { showNotif("Error al enviar", "error"); } finally { btn.innerText = "ENVIAR SOLICITUD"; btn.disabled = false; }
+        });
+
+        // --- AUTH Y CARGA DE DATOS ---
+        let isLoginMode = true;
+        onAuthStateChanged(auth, (user) => {
+            document.getElementById('global-loader').classList.add('hidden-view');
+            if (user) {
+                currentUser = user;
+                document.getElementById('auth-screen').classList.add('hidden-view');
+                document.getElementById('main-app').classList.remove('hidden-view');
+                
+                const qProfile = query(collection(db, 'userProfiles'), where('uid', '==', user.uid));
+                onSnapshot(qProfile, (snapshot) => {
+                    if (!snapshot.empty) {
+                        const docData = snapshot.docs[0];
+                        myProfileId = docData.id;
+                        myProfileData = docData.data();
+                        currentUserRole = myProfileData.role || 'Empleado'; 
+                        
+                        const nombreCompleto = `${myProfileData.nombre || ''} ${myProfileData.apellido || ''}`.trim() || user.email;
+                        document.getElementById('header-user-name').innerText = nombreCompleto;
+                        
+                        document.getElementById('prof-nombre').value = myProfileData.nombre || '';
+                        document.getElementById('prof-apellido').value = myProfileData.apellido || '';
+                        document.getElementById('prof-depto').value = myProfileData.departamento || 'Operaciones';
+                        document.getElementById('prof-ingreso').value = myProfileData.fechaIngreso || '';
+
+                        applyRoleUI();
+                        
+                        if (currentUserRole.toLowerCase() === 'programador') {
+                            onSnapshot(collection(db, 'userProfiles'), (usersSnapshot) => {
+                                globalUsers = usersSnapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                                renderUserManagement();
+                            });
+                        }
+                    } else {
+                        currentUserRole = 'Empleado'; applyRoleUI();
+                    }
+                });
+
+                onSnapshot(collection(db, 'requests'), (snapshot) => {
+                    globalRequests = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    renderAll();
+                });
+            } else {
+                currentUser = null; document.getElementById('auth-screen').classList.remove('hidden-view'); document.getElementById('main-app').classList.add('hidden-view');
+            }
+        });
+
+        document.getElementById('toggle-auth-mode').addEventListener('click', () => {
+            isLoginMode = !isLoginMode;
+            document.getElementById('auth-title').innerText = isLoginMode ? "Inicia sesión" : "Crea tu cuenta corporativa";
+            document.getElementById('auth-submit-btn').innerText = isLoginMode ? "Entrar" : "Registrarse";
+            document.getElementById('toggle-auth-mode').innerText = isLoginMode ? "¿No tienes cuenta? Regístrate" : "¿Ya tienes cuenta? Inicia sesión";
+            if (isLoginMode) {
+                document.getElementById('register-fields').classList.add('hidden-view');
+                document.getElementById('auth-nombre').removeAttribute('required');
+                document.getElementById('auth-apellido').removeAttribute('required');
+            } else {
+                document.getElementById('register-fields').classList.remove('hidden-view');
+                document.getElementById('auth-nombre').setAttribute('required', 'true');
+                document.getElementById('auth-apellido').setAttribute('required', 'true');
+            }
+        });
+
+        document.getElementById('auth-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('auth-submit-btn'); btn.innerText = "Procesando...";
+            const email = document.getElementById('auth-email').value;
+            const pass = document.getElementById('auth-password').value;
+            
+            try {
+                if (isLoginMode) {
+                    await signInWithEmailAndPassword(auth, email, pass);
+                } else {
+                    const cred = await createUserWithEmailAndPassword(auth, email, pass);
+                    await addDoc(collection(db, 'userProfiles'), { 
+                        uid: cred.user.uid, 
+                        email: cred.user.email, 
+                        nombre: document.getElementById('auth-nombre').value,
+                        apellido: document.getElementById('auth-apellido').value,
+                        departamento: document.getElementById('auth-depto').value,
+                        fechaIngreso: document.getElementById('auth-ingreso').value,
+                        role: 'Empleado', 
+                        createdAt: serverTimestamp() 
+                    });
+                }
+            } catch (error) { 
+                showNotif("Error: verifica tus credenciales", "error"); 
+                btn.innerText = isLoginMode ? "Entrar" : "Registrarse"; 
+            }
+        });
+
+        document.getElementById('btn-logout').addEventListener('click', () => signOut(auth));
+
+    </script>
+</body>
+</html>
